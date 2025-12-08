@@ -5,7 +5,7 @@ import { useParams } from "next/navigation"
 import { supabase } from "@/lib/supabase"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Dialog } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { MapPin, CheckCircle, AlignLeft, X, Mail, Loader2, Play, Pause } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -70,14 +70,18 @@ export default function InvitePage() {
 
                 setInvite(data)
 
-                // Increment view count
-                await supabase.rpc("increment_views", { invite_id: data.id })
+                // Track view event
+                await supabase.from("events").insert({
+                    invite_id: data.id,
+                    type: "view",
+                    metadata: {
+                        referrer: document.referrer,
+                        userAgent: navigator.userAgent
+                    }
+                })
 
-                // Fallback update if RPC fails or doesn't exist
-                const { error: viewError } = await supabase
-                    .from("invites")
-                    .update({ views_count: (data.views_count || 0) + 1 })
-                    .eq("id", data.id)
+                // Keep legacy counter for fallback
+                await supabase.rpc("increment_views", { invite_id: data.id })
 
             } catch (error) {
                 console.error("Error fetching invite:", error)
@@ -210,6 +214,14 @@ export default function InvitePage() {
             })
 
             if (error) throw error
+
+            // Track RSVP event
+            await supabase.from("events").insert({
+                invite_id: invite.id,
+                type: "rsvp",
+                metadata: { name: rsvpName }
+            })
+
             setRsvpSuccess(true)
         } catch (error: any) {
             console.error("Error saving RSVP:", error)
@@ -265,6 +277,12 @@ export default function InvitePage() {
                     onClick={async () => {
                         // Track click
                         if (supabase) {
+                            await supabase.from("events").insert({
+                                invite_id: invite.id,
+                                type: "cta_click",
+                                metadata: { button: "whatsapp_cta" }
+                            })
+                            // Keep legacy counter
                             await supabase.rpc("increment_cta_clicks", { invite_id: invite.id })
                         }
                         // Open WhatsApp
@@ -361,89 +379,99 @@ export default function InvitePage() {
             </div>
 
             {/* Modals */}
+            {/* Modals */}
             <Dialog
-                isOpen={!!activeModal}
-                onClose={() => {
-                    setActiveModal(null)
-                    setRsvpSuccess(false)
-                    setRsvpName("")
+                open={!!activeModal}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setActiveModal(null)
+                        setRsvpSuccess(false)
+                        setRsvpName("")
+                    }
                 }}
-                title={activeButton?.label}
             >
-                {activeButton?.type === "location" && (
-                    <div className="space-y-4">
-                        <div className="aspect-video w-full overflow-hidden rounded-lg bg-zinc-800">
-                            <iframe
-                                width="100%"
-                                height="100%"
-                                style={{ border: 0 }}
-                                loading="lazy"
-                                allowFullScreen
-                                src={activeButton.content}
-                            ></iframe>
-                        </div>
-                        <Button
-                            className="w-full"
-                            onClick={() => window.open(activeButton.content, "_blank")}
-                        >
-                            Abrir no Google Maps
-                        </Button>
-                    </div>
-                )}
+                <DialogContent className="max-w-md bg-zinc-900 border-zinc-800 text-white">
+                    <DialogHeader>
+                        <DialogTitle>{activeButton?.label}</DialogTitle>
+                    </DialogHeader>
 
-                {activeButton?.type === "text" && (
-                    <div className="prose prose-invert">
-                        <p className="whitespace-pre-wrap text-zinc-300">{activeButton.content}</p>
-                    </div>
-                )}
-
-                {activeButton?.type === "rsvp" && (
-                    <div className="space-y-4">
-                        {rsvpSuccess ? (
-                            <div className="flex flex-col items-center justify-center py-8 text-center space-y-4">
-                                <div className="rounded-full bg-green-500/20 p-3">
-                                    <CheckCircle className="h-8 w-8 text-green-500" />
+                    <div className="mt-4">
+                        {activeButton?.type === "location" && (
+                            <div className="space-y-4">
+                                <div className="aspect-video w-full overflow-hidden rounded-lg bg-zinc-800">
+                                    <iframe
+                                        width="100%"
+                                        height="100%"
+                                        style={{ border: 0 }}
+                                        loading="lazy"
+                                        allowFullScreen
+                                        src={activeButton.content}
+                                    ></iframe>
                                 </div>
-                                <h3 className="text-xl font-bold text-white">Presença Confirmada!</h3>
-                                <p className="text-zinc-400">Obrigado por confirmar.</p>
-                            </div>
-                        ) : (
-                            <form onSubmit={handleRsvp} className="space-y-4">
-                                <div className="space-y-2">
-                                    <label className="text-sm font-medium text-zinc-300">
-                                        Nome Completo
-                                    </label>
-                                    <Input
-                                        value={rsvpName}
-                                        onChange={(e) => setRsvpName(e.target.value)}
-                                        placeholder="Digite seu nome"
-                                        required
-                                        className="bg-zinc-900 border-zinc-700"
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-sm font-medium text-zinc-300">
-                                        Whatsapp
-                                    </label>
-                                    <Input
-                                        value={rsvpWhatsapp}
-                                        onChange={(e) => setRsvpWhatsapp(e.target.value)}
-                                        placeholder="(DDD) 99999-9999"
-                                        required
-                                        className="bg-zinc-900 border-zinc-700"
-                                    />
-                                </div>
-                                <Button type="submit" className="w-full" disabled={rsvpLoading}>
-                                    {rsvpLoading ? (
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                    ) : (
-                                        "Confirmar Presença"
-                                    )}
+                                <Button
+                                    className="w-full"
+                                    onClick={() => window.open(activeButton.content, "_blank")}
+                                >
+                                    Abrir no Google Maps
                                 </Button>
-                            </form>
+                            </div>
+                        )}
+
+                        {activeButton?.type === "text" && (
+                            <div className="prose prose-invert">
+                                <p className="whitespace-pre-wrap text-zinc-300">{activeButton.content}</p>
+                            </div>
+                        )}
+
+                        {activeButton?.type === "rsvp" && (
+                            <div className="space-y-4">
+                                {rsvpSuccess ? (
+                                    <div className="flex flex-col items-center justify-center py-8 text-center space-y-4">
+                                        <div className="rounded-full bg-green-500/20 p-3">
+                                            <CheckCircle className="h-8 w-8 text-green-500" />
+                                        </div>
+                                        <h3 className="text-xl font-bold text-white">Presença Confirmada!</h3>
+                                        <p className="text-zinc-400">Obrigado por confirmar.</p>
+                                    </div>
+                                ) : (
+                                    <form onSubmit={handleRsvp} className="space-y-4">
+                                        <div className="space-y-2">
+                                            <label className="text-sm font-medium text-zinc-300">
+                                                Nome Completo
+                                            </label>
+                                            <Input
+                                                value={rsvpName}
+                                                onChange={(e) => setRsvpName(e.target.value)}
+                                                placeholder="Digite seu nome"
+                                                required
+                                                className="bg-zinc-900 border-zinc-700"
+                                            />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <label className="text-sm font-medium text-zinc-300">
+                                                Whatsapp
+                                            </label>
+                                            <Input
+                                                value={rsvpWhatsapp}
+                                                onChange={(e) => setRsvpWhatsapp(e.target.value)}
+                                                placeholder="(DDD) 99999-9999"
+                                                required
+                                                className="bg-zinc-900 border-zinc-700"
+                                            />
+                                        </div>
+                                        <Button type="submit" className="w-full" disabled={rsvpLoading}>
+                                            {rsvpLoading ? (
+                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            ) : (
+                                                "Confirmar Presença"
+                                            )}
+                                        </Button>
+                                    </form>
+                                )}
+                            </div>
                         )}
                     </div>
-                )}
+                </DialogContent>
             </Dialog>
         </div>
     )

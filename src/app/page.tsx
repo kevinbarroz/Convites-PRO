@@ -4,88 +4,49 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { ArrowRight, Check, Sparkles, Lock, Smartphone } from "lucide-react"
 import { supabase } from "@/lib/supabase"
+import { FloatingHeader } from "@/components/landing/floating-header"
+import { HeroCarousel } from "@/components/landing/hero-carousel"
+import { FeatureCards } from "@/components/landing/feature-cards"
 
 export default function Home() {
   const trackClick = async () => {
     if (supabase) {
+      await supabase.from("events").insert({
+        type: "cta_click",
+        metadata: { page: "home" }
+      })
+      // Keep legacy counter
       await supabase.rpc("increment_home_cta_clicks")
     }
   }
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="container flex h-14 items-center justify-between px-4 md:px-6">
-          <div className="flex items-center gap-2 font-bold text-xl tracking-tighter">
-            <Sparkles className="h-5 w-5" />
-            <span>ConvitesPRO</span>
-          </div>
-          <nav className="flex items-center gap-4">
-            <Link href="/login">
-              <Button variant="ghost" size="sm">
-                Admin Login
-              </Button>
-            </Link>
-            <Link href="https://wa.me/5511999999999" target="_blank" onClick={trackClick}>
-              <Button size="sm" className="rounded-full">
-                Contato
-              </Button>
-            </Link>
-          </nav>
-        </div>
-      </header>
+      <FloatingHeader />
       <main className="flex-1">
-        <section className="w-full py-12 md:py-24 lg:py-32 xl:py-48 flex flex-col items-center justify-center text-center px-4 md:px-6">
-          <div className="space-y-4 max-w-3xl">
+        <section className="w-full pt-32 pb-12 md:pb-24 lg:pb-32 flex flex-col items-center justify-center text-center px-4 md:px-6 overflow-hidden">
+          <div className="space-y-6 max-w-4xl relative z-10">
             <h1 className="text-4xl font-bold tracking-tighter sm:text-5xl md:text-6xl lg:text-7xl bg-clip-text text-transparent bg-gradient-to-b from-white to-zinc-400">
-              A experiência premium em convites digitais.
+              Seus momentos especiais merecem um convite inesquecível.
             </h1>
             <p className="mx-auto max-w-[700px] text-zinc-400 md:text-xl">
-              Minimalista. Elegante. Exclusivo. Crie convites que impressionam desde o primeiro clique.
+              Crie convites digitais interativos que encantam seus convidados. Design premium, confirmação de presença em tempo real e total facilidade para você.
             </p>
             <div className="space-x-4 pt-4">
               <Link href="https://wa.me/5511999999999" target="_blank" onClick={trackClick}>
-                <Button size="lg" className="rounded-full px-8">
-                  Solicitar Orçamento <ArrowRight className="ml-2 h-4 w-4" />
+                <Button size="lg" className="rounded-full px-8 h-12 text-base">
+                  Criar meu convite agora <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </Link>
             </div>
           </div>
-        </section>
 
-        <section className="w-full py-12 md:py-24 lg:py-32 bg-zinc-900/50 border-y border-zinc-800">
-          <div className="container px-4 md:px-6 mx-auto">
-            <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="space-y-2">
-                <div className="inline-block rounded-lg bg-zinc-800 p-3">
-                  <Smartphone className="h-6 w-6 text-white" />
-                </div>
-                <h3 className="text-xl font-bold">Mobile First</h3>
-                <p className="text-zinc-400">
-                  Design pensado para a tela do celular, onde seus convidados realmente estão.
-                </p>
-              </div>
-              <div className="space-y-2">
-                <div className="inline-block rounded-lg bg-zinc-800 p-3">
-                  <Check className="h-6 w-6 text-white" />
-                </div>
-                <h3 className="text-xl font-bold">Confirmação Simples</h3>
-                <p className="text-zinc-400">
-                  Sistema de RSVP integrado e intuitivo. Acompanhe em tempo real.
-                </p>
-              </div>
-              <div className="space-y-2">
-                <div className="inline-block rounded-lg bg-zinc-800 p-3">
-                  <Lock className="h-6 w-6 text-white" />
-                </div>
-                <h3 className="text-xl font-bold">Totalmente Seguro</h3>
-                <p className="text-zinc-400">
-                  Painel administrativo protegido para você gerenciar tudo com tranquilidade.
-                </p>
-              </div>
-            </div>
+          <div className="w-full mt-12 md:mt-0 relative z-0">
+            <HeroCarousel />
           </div>
         </section>
+
+        <FeatureCards />
 
         <section className="w-full py-12 md:py-24 lg:py-32 flex flex-col items-center justify-center text-center px-4 md:px-6">
           <div className="space-y-4 max-w-3xl">
@@ -118,10 +79,13 @@ export default function Home() {
           </div>
         </section>
       </main>
-      <footer className="py-6 w-full shrink-0 items-center px-4 md:px-6 border-t border-zinc-800">
+      <footer className="py-6 w-full shrink-0 flex flex-col items-center gap-2 px-4 md:px-6 border-t border-zinc-800">
         <p className="text-xs text-center text-zinc-500">
           © 2024 ConvitesPRO. Todos os direitos reservados.
         </p>
+        <Link href="/login" className="text-[10px] text-zinc-700 hover:text-zinc-500 transition-colors">
+          Admin
+        </Link>
       </footer>
     </div>
   )
