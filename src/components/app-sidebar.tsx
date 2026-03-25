@@ -49,7 +49,7 @@ const data = {
             isActive: true,
             items: [
                 {
-                    title: "Dashboard",
+                    title: "Visão Geral",
                     url: "/admin",
                     icon: LayoutDashboard,
                 },
@@ -59,7 +59,7 @@ const data = {
                     icon: Mail,
                 },
                 {
-                    title: "Dados",
+                    title: "Relatórios",
                     url: "/admin/data",
                     icon: Database,
                 },

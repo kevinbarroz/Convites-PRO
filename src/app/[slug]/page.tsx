@@ -6,12 +6,13 @@ import { supabase } from "@/lib/supabase"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { MapPin, CheckCircle, AlignLeft, X, Mail, Loader2, Play, Pause } from "lucide-react"
+import { MapPin, CheckCircle, AlignLeft, X, Mail, Loader2, Play, Pause, Gift, Shirt, ExternalLink } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface InviteData {
     id: string
     title: string
+    plan?: string
     cover_mobile: string
     cover_desktop: string
     background_mobile: string
@@ -20,7 +21,7 @@ interface InviteData {
     buttons: {
         id: string
         label: string
-        type: "location" | "rsvp" | "text"
+        type: "location" | "rsvp" | "text" | "gifts" | "dresscode"
         content: string
     }[]
 }
@@ -48,6 +49,14 @@ export default function InvitePage() {
     const [isPlaying, setIsPlaying] = useState(false)
     const playerRef = useRef<any>(null)
     const [playerReady, setPlayerReady] = useState(false)
+
+    // Sound effect ref
+    const openSoundRef = useRef<HTMLAudioElement | null>(null)
+
+    useEffect(() => {
+        openSoundRef.current = new Audio("/sounds/open.wav")
+        openSoundRef.current.volume = 0.6
+    }, [])
 
     useEffect(() => {
         const fetchInvite = async () => {
@@ -321,7 +330,12 @@ export default function InvitePage() {
                 )}
                 onClick={() => {
                     setIsOpen(true)
-                    // Try to play immediately on user interaction
+                    // Play opening sound effect
+                    if (openSoundRef.current) {
+                        openSoundRef.current.currentTime = 0
+                        openSoundRef.current.play().catch(() => {})
+                    }
+                    // Try to play music immediately on user interaction
                     if (playerReady && playerRef.current && typeof playerRef.current.playVideo === 'function') {
                         try {
                             playerRef.current.playVideo()
@@ -372,6 +386,8 @@ export default function InvitePage() {
                             {btn.type === "location" && <MapPin className="mr-2 h-3 w-3" />}
                             {btn.type === "rsvp" && <CheckCircle className="mr-2 h-3 w-3" />}
                             {btn.type === "text" && <AlignLeft className="mr-2 h-3 w-3" />}
+                            {btn.type === "gifts" && <Gift className="mr-2 h-3 w-3" />}
+                            {btn.type === "dresscode" && <Shirt className="mr-2 h-3 w-3" />}
                             {btn.label}
                         </Button>
                     ))}
@@ -422,6 +438,83 @@ export default function InvitePage() {
                                 <p className="whitespace-pre-wrap text-zinc-300">{activeButton.content}</p>
                             </div>
                         )}
+
+                        {activeButton?.type === "dresscode" && (
+                            <div className="flex flex-col items-center gap-4 py-4 text-center">
+                                <div className="rounded-full bg-white/10 p-4">
+                                    <Shirt className="h-10 w-10 text-white" />
+                                </div>
+                                <p className="whitespace-pre-wrap text-zinc-300 text-sm leading-relaxed">
+                                    {activeButton.content}
+                                </p>
+                            </div>
+                        )}
+
+                        {activeButton?.type === "gifts" && (() => {
+                            let mode = "list"
+                            let data = activeButton.content
+                            try {
+                                const parsed = JSON.parse(activeButton.content)
+                                mode = parsed.mode || "list"
+                                data = parsed.data || ""
+                            } catch {
+                                // legacy plain text — treat as list
+                            }
+
+                            if (mode === "url") {
+                                return (
+                                    <div className="flex flex-col items-center gap-4 py-4 text-center">
+                                        <div className="rounded-full bg-white/10 p-4">
+                                            <Gift className="h-10 w-10 text-white" />
+                                        </div>
+                                        <p className="text-zinc-400 text-sm">
+                                            Veja a lista de presentes completa clicando no botão abaixo.
+                                        </p>
+                                        <Button
+                                            className="w-full"
+                                            onClick={() => window.open(data, "_blank")}
+                                        >
+                                            <ExternalLink className="mr-2 h-4 w-4" />
+                                            Acessar Lista de Presentes
+                                        </Button>
+                                    </div>
+                                )
+                            }
+
+                            // list mode
+                            const items = data.split("\n").filter((l: string) => l.trim() !== "")
+                            return (
+                                <div className="space-y-2 max-h-[60vh] overflow-y-auto">
+                                    {items.map((item: string, i: number) => {
+                                        const isUrl = /^https?:\/\//i.test(item.trim())
+                                        return (
+                                            <div
+                                                key={i}
+                                                className="flex items-center justify-between gap-3 rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-3"
+                                            >
+                                                <div className="flex items-center gap-2 min-w-0">
+                                                    <Gift className="h-4 w-4 text-zinc-400 shrink-0" />
+                                                    <span className="text-sm text-zinc-200 truncate">
+                                                        {isUrl ? new URL(item.trim()).hostname.replace("www.", "") : item.trim()}
+                                                    </span>
+                                                </div>
+                                                {isUrl && (
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        className="shrink-0 border-zinc-600 text-zinc-300 hover:text-white text-xs"
+                                                        onClick={() => window.open(item.trim(), "_blank")}
+                                                    >
+                                                        <ExternalLink className="h-3 w-3 mr-1" />
+                                                        Comprar
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        )
+                                    })}
+                                </div>
+                            )
+                        })()}
 
                         {activeButton?.type === "rsvp" && (
                             <div className="space-y-4">

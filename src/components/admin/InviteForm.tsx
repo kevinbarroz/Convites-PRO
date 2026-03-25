@@ -11,9 +11,10 @@ import { Plus, Trash2, Save, Loader2, GripVertical } from "lucide-react"
 interface InviteButton {
     id?: string
     label: string
-    type: "location" | "rsvp" | "text"
+    type: "location" | "rsvp" | "text" | "gifts" | "dresscode"
     content: string
     display_order: number
+    gifts_mode?: "list" | "url"
 }
 
 interface InviteFormProps {
@@ -21,6 +22,7 @@ interface InviteFormProps {
         id: string
         title: string
         slug: string
+        plan: string
         cover_mobile: string
         cover_desktop: string
         background_mobile: string
@@ -35,6 +37,7 @@ export function InviteForm({ initialData }: InviteFormProps) {
     const [loading, setLoading] = useState(false)
     const [title, setTitle] = useState(initialData?.title || "")
     const [slug, setSlug] = useState(initialData?.slug || "")
+    const [plan, setPlan] = useState(initialData?.plan || "luxo")
     const [musicUrl, setMusicUrl] = useState(initialData?.music_url || "")
 
     // New image states
@@ -55,6 +58,7 @@ export function InviteForm({ initialData }: InviteFormProps) {
                 type: "text",
                 content: "",
                 display_order: buttons.length,
+                gifts_mode: "list",
             },
         ])
     }
@@ -120,6 +124,7 @@ export function InviteForm({ initialData }: InviteFormProps) {
             const inviteData = {
                 title,
                 slug,
+                plan,
                 cover_mobile: coverMobile,
                 cover_desktop: coverDesktop,
                 background_mobile: backgroundMobile,
@@ -152,13 +157,22 @@ export function InviteForm({ initialData }: InviteFormProps) {
 
                 // Insert new buttons
                 if (buttons.length > 0) {
-                    const buttonsToInsert = buttons.map((btn, index) => ({
-                        invite_id: inviteId,
-                        label: btn.label,
-                        type: btn.type,
-                        content: btn.content,
-                        display_order: index,
-                    }))
+                    const buttonsToInsert = buttons.map((btn, index) => {
+                        let content = btn.content
+                        if (btn.type === "gifts") {
+                            content = JSON.stringify({
+                                mode: btn.gifts_mode || "list",
+                                data: btn.content,
+                            })
+                        }
+                        return {
+                            invite_id: inviteId,
+                            label: btn.label,
+                            type: btn.type,
+                            content,
+                            display_order: index,
+                        }
+                    })
 
                     const { error: btnError } = await supabase
                         .from("invite_buttons")
@@ -205,6 +219,28 @@ export function InviteForm({ initialData }: InviteFormProps) {
                             placeholder="casamento-ana"
                             required
                         />
+                    </div>
+                    <div className="space-y-2 md:col-span-2">
+                        <label className="text-sm font-medium">Plano do Convite</label>
+                        <div className="flex gap-2">
+                            {[
+                                { value: "light", label: "Light" },
+                                { value: "plus", label: "Plus" },
+                                { value: "luxo", label: "Luxo" },
+                            ].map((p) => (
+                                <button
+                                    key={p.value}
+                                    type="button"
+                                    onClick={() => setPlan(p.value)}
+                                    className={`flex-1 rounded-md border px-4 py-2 text-sm font-medium transition-colors ${plan === p.value
+                                        ? "border-primary bg-primary text-primary-foreground"
+                                        : "border-zinc-700 bg-transparent text-zinc-400 hover:border-zinc-500 hover:text-zinc-200"
+                                        }`}
+                                >
+                                    {p.label}
+                                </button>
+                            ))}
+                        </div>
                     </div>
                     <div className="space-y-2 md:col-span-2">
                         <label className="text-sm font-medium">Música de Fundo (Link do YouTube)</label>
@@ -334,21 +370,67 @@ export function InviteForm({ initialData }: InviteFormProps) {
                                             <option value="text">Texto / Aviso</option>
                                             <option value="location">Localização (Maps)</option>
                                             <option value="rsvp">Confirmar Presença (RSVP)</option>
+                                            <option value="gifts">Lista de Presentes</option>
+                                            <option value="dresscode">Vestimenta</option>
                                         </select>
                                     </div>
-                                    <div className="space-y-2">
+                                    <div className="space-y-2 md:col-span-1">
                                         <label className="text-xs font-medium text-zinc-400">Conteúdo</label>
-                                        <Input
-                                            value={button.content}
-                                            onChange={(e) => handleButtonChange(index, "content", e.target.value)}
-                                            placeholder={
-                                                button.type === "location"
-                                                    ? "URL do Google Maps Embed"
-                                                    : button.type === "text"
-                                                        ? "Texto do modal"
-                                                        : "Deixe vazio para RSVP padrão"
-                                            }
-                                        />
+                                        {button.type === "gifts" ? (
+                                            <div className="space-y-2">
+                                                <div className="flex gap-1">
+                                                    {[
+                                                        { value: "list", label: "Texto livre" },
+                                                        { value: "url", label: "Link externo" },
+                                                    ].map((m) => (
+                                                        <button
+                                                            key={m.value}
+                                                            type="button"
+                                                            onClick={() => handleButtonChange(index, "gifts_mode", m.value)}
+                                                            className={`rounded px-2 py-1 text-xs font-medium transition-colors ${(button.gifts_mode || "list") === m.value
+                                                                ? "bg-primary text-primary-foreground"
+                                                                : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
+                                                                }`}
+                                                        >
+                                                            {m.label}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                                {(button.gifts_mode || "list") === "list" ? (
+                                                    <textarea
+                                                        className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 resize-none"
+                                                        value={button.content}
+                                                        onChange={(e) => handleButtonChange(index, "content", e.target.value)}
+                                                        placeholder={"Um item por linha.\nPode ser URL ou texto simples.\nhttps://loja.com/item"}
+                                                    />
+                                                ) : (
+                                                    <Input
+                                                        value={button.content}
+                                                        onChange={(e) => handleButtonChange(index, "content", e.target.value)}
+                                                        placeholder="https://lista-de-presentes.com/..."
+                                                    />
+                                                )}
+                                            </div>
+                                        ) : button.type === "dresscode" ? (
+                                            <textarea
+                                                className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 resize-none"
+                                                value={button.content}
+                                                onChange={(e) => handleButtonChange(index, "content", e.target.value)}
+                                                placeholder="Ex: Traje social. Evite branco e preto."
+                                            />
+                                        ) : (
+                                            <Input
+                                                value={button.content}
+                                                onChange={(e) => handleButtonChange(index, "content", e.target.value)}
+                                                placeholder={
+                                                    button.type === "location"
+                                                        ? "URL do Google Maps Embed"
+                                                        : button.type === "text"
+                                                            ? "Texto do modal"
+                                                            : "Deixe vazio para RSVP padrão"
+                                                }
+                                            />
+                                        )}
                                     </div>
                                 </div>
                                 <Button
